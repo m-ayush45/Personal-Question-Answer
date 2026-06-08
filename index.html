@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Personal Q&A Knowledge Base</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet"/>
+</head>
+<body>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <span class="brand-icon">⬡</span>
+      <span class="brand-name">KnowBase</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <button class="nav-btn active" data-view="home" onclick="switchView('home', this)">
+        <span class="nav-icon">◈</span> Dashboard
+      </button>
+      <button class="nav-btn" data-view="entries" onclick="switchView('entries', this)">
+        <span class="nav-icon">◧</span> All Entries
+      </button>
+      <button class="nav-btn" data-view="ask" onclick="switchView('ask', this)">
+        <span class="nav-icon">◎</span> Ask AI
+      </button>
+      <button class="nav-btn" data-view="add" onclick="switchView('add', this)">
+        <span class="nav-icon">⊕</span> Add Entry
+      </button>
+    </nav>
+
+    <div class="sidebar-stats">
+      <div class="stat-item">
+        <span class="stat-num" id="stat-total">0</span>
+        <span class="stat-label">Entries</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-num" id="stat-tags">0</span>
+        <span class="stat-label">Tags</span>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="icon-btn" onclick="exportData()" title="Export JSON">↑ Export</button>
+      <label class="icon-btn" title="Import JSON">↓ Import
+        <input type="file" accept=".json" onchange="importData(event)" style="display:none"/>
+      </label>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main-content">
+
+    <!-- HEADER -->
+    <header class="top-bar">
+      <button class="hamburger" onclick="toggleSidebar()">☰</button>
+      <div class="search-bar">
+        <span class="search-icon">⌕</span>
+        <input type="text" id="globalSearch" placeholder="Search your knowledge base..." oninput="liveSearch(this.value)" />
+        <kbd>Ctrl+K</kbd>
+      </div>
+      <div class="header-actions">
+        <button class="btn-primary small" onclick="switchView('add', null)">+ New Entry</button>
+      </div>
+    </header>
+
+    <!-- VIEWS -->
+    <div class="view active" id="view-home">
+      <div class="page-header">
+        <h1>Dashboard</h1>
+        <p class="subtitle">Your personal knowledge, organized.</p>
+      </div>
+
+      <div class="cards-grid">
+        <div class="dash-card accent-green" onclick="switchView('entries', null)">
+          <div class="dash-card-icon">◧</div>
+          <div class="dash-card-num" id="dc-total">0</div>
+          <div class="dash-card-label">Total Entries</div>
+        </div>
+        <div class="dash-card accent-blue" onclick="switchView('ask', null)">
+          <div class="dash-card-icon">◎</div>
+          <div class="dash-card-num" id="dc-tags">0</div>
+          <div class="dash-card-label">Unique Tags</div>
+        </div>
+        <div class="dash-card accent-amber" onclick="switchView('add', null)">
+          <div class="dash-card-icon">⊕</div>
+          <div class="dash-card-num">+</div>
+          <div class="dash-card-label">Add Entry</div>
+        </div>
+      </div>
+
+      <div class="section-label">Recent Entries</div>
+      <div class="entry-list" id="recent-list"></div>
+
+      <div class="section-label" style="margin-top:2rem;">Tags</div>
+      <div class="tag-cloud" id="tag-cloud"></div>
+    </div>
+
+    <div class="view" id="view-entries">
+      <div class="page-header">
+        <h1>All Entries</h1>
+        <div class="filter-row">
+          <input type="text" class="filter-input" id="entrySearch" placeholder="Filter entries..." oninput="renderEntries(this.value)" />
+          <select class="filter-select" id="tagFilter" onchange="renderEntries()">
+            <option value="">All Tags</option>
+          </select>
+        </div>
+      </div>
+      <div class="entry-list" id="all-entries-list"></div>
+    </div>
+
+    <div class="view" id="view-ask">
+      <div class="page-header">
+        <h1>Ask AI</h1>
+        <p class="subtitle">Query your knowledge base with natural language.</p>
+      </div>
+
+      <div class="ask-box">
+        <textarea id="askInput" placeholder="e.g. What did I note about React hooks?" rows="3"></textarea>
+        <button class="btn-primary" onclick="askAI()" id="askBtn">
+          <span>Ask</span> <span class="ask-arrow">→</span>
+        </button>
+      </div>
+
+      <div id="ai-answer-area" class="ai-answer hidden">
+        <div class="ai-answer-header">
+          <span class="ai-badge">AI Answer</span>
+          <span class="ai-model">claude-sonnet-4</span>
+        </div>
+        <div id="ai-answer-text" class="ai-answer-text"></div>
+        <div class="ai-sources" id="ai-sources"></div>
+      </div>
+
+      <div id="ai-loading" class="ai-loading hidden">
+        <div class="loader-dots"><span></span><span></span><span></span></div>
+        <span>Searching your knowledge base…</span>
+      </div>
+
+      <div id="ai-error" class="ai-error hidden"></div>
+    </div>
+
+    <div class="view" id="view-add">
+      <div class="page-header">
+        <h1 id="form-title">Add New Entry</h1>
+      </div>
+
+      <form class="entry-form" onsubmit="saveEntry(event)">
+        <input type="hidden" id="edit-id" />
+
+        <div class="form-group">
+          <label>Question <span class="required">*</span></label>
+          <input type="text" id="f-question" placeholder="What is the question?" required />
+        </div>
+
+        <div class="form-group">
+          <label>Answer <span class="required">*</span></label>
+          <textarea id="f-answer" placeholder="Write the answer here..." rows="6" required></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Tags <span class="hint">(comma-separated)</span></label>
+          <input type="text" id="f-tags" placeholder="e.g. react, javascript, hooks" />
+        </div>
+
+        <div class="form-row">
+          <button type="submit" class="btn-primary">Save Entry</button>
+          <button type="button" class="btn-ghost" onclick="clearForm()">Clear</button>
+        </div>
+      </form>
+    </div>
+
+  </main>
+
+  <!-- MODAL: View Entry -->
+  <div class="modal-overlay hidden" id="modal-overlay" onclick="closeModal()">
+    <div class="modal" onclick="event.stopPropagation()">
+      <button class="modal-close" onclick="closeModal()">✕</button>
+      <div class="modal-tag-row" id="modal-tags"></div>
+      <h2 class="modal-question" id="modal-question"></h2>
+      <div class="modal-answer" id="modal-answer"></div>
+      <div class="modal-date" id="modal-date"></div>
+      <div class="modal-actions">
+        <button class="btn-primary small" onclick="editEntry(currentModalId)">Edit</button>
+        <button class="btn-danger small" onclick="deleteEntry(currentModalId)">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SEARCH RESULTS OVERLAY -->
+  <div class="search-overlay hidden" id="search-overlay">
+    <div class="search-results" id="search-results"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
